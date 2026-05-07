@@ -1,0 +1,29 @@
+steps:
+  # Step 1: Build and Push the Docker image using Maven and Jib
+  - name: 'maven:3-eclipse-temurin-21'
+    args:
+      - mvn
+      - clean
+      - compile
+      - jib:build
+      - '-Dimage=us-central1-docker.pkg.dev/$PROJECT_ID/poc-repo/emp-crud:latest'
+
+  # Step 2: Deploy to Cloud Run
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    script: |
+      gcloud run deploy emp-crud \
+        --image=us-central1-docker.pkg.dev/$PROJECT_ID/poc-repo/emp-crud:latest \
+        --region=$_REGION \
+        --cpu-boost \
+        --set-env-vars="DATABASE_NAME=emp-crud,INSTANCE_CONNECTION_NAME=$PROJECT_ID:$_REGION:$PROJECT_ID-instance,IAM_DB_USER=toolbox-identity@$PROJECT_ID.iam" \
+        --vpc-egress=private-ranges-only \
+        --network=default \
+        --subnet=default \
+        --service-account=toolbox-identity@$PROJECT_ID.iam.gserviceaccount.com
+
+substitutions:
+  _REGION: asia-south1
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+  automapSubstitutions: true
